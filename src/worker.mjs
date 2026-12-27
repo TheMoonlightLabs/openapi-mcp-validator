@@ -45,9 +45,28 @@ export default {
     }
 
     if (request.method === "POST" && url.pathname === "/validate") {
-      const raw = await request.text();
-      if (new TextEncoder().encode(raw).length > 102400) {
+      const MAX_BYTES = 102400;
+      const contentLength = request.headers.get("content-length");
+      if (contentLength && Number(contentLength) > MAX_BYTES) {
         return json({ ok: false, error: "Payload exceeds 100KB limit." }, 413);
+      }
+
+      let raw = "";
+      if (request.body) {
+        const reader = request.body.getReader();
+        const decoder = new TextDecoder();
+        let totalBytes = 0;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          totalBytes += value.byteLength;
+          if (totalBytes > MAX_BYTES) {
+            await reader.cancel();
+            return json({ ok: false, error: "Payload exceeds 100KB limit." }, 413);
+          }
+          raw += decoder.decode(value, { stream: true });
+        }
+        raw += decoder.decode();
       }
 
       let body;
