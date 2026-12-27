@@ -94,3 +94,18 @@ test("worker POST /validate handles MCP manifest", async () => {
   assert.equal(data.kind, "mcp");
   assert.equal(data.valid, true);
 });
+
+test("worker POST /validate rejects >100KB payloads with 413 and malformed JSON with 400", async () => {
+  const big = "x".repeat(102405);
+  const resBig = await worker.fetch(new Request("https://example.com/validate", {
+    method: "POST",
+    body: big
+  }));
+  assert.equal(resBig.status, 413);
+
+  const resBad = await worker.fetch(new Request("https://example.com/validate", {
+    method: "POST",
+    body: "{not-json"
+  }));
+  assert.equal(resBad.status, 400);
+});
