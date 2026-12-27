@@ -45,20 +45,29 @@ export default {
     }
 
     if (request.method === "POST" && url.pathname === "/validate") {
+      const raw = await request.text();
+      if (new TextEncoder().encode(raw).length > 102400) {
+        return json({ ok: false, error: "Payload exceeds 100KB limit." }, 413);
+      }
+
       let body;
       try {
-        body = await request.json();
+        body = JSON.parse(raw);
       } catch {
         return json({ ok: false, error: "Invalid JSON request body." }, 400);
       }
 
-      if (!body || typeof body !== "object" || !("spec" in body)) {
-        return json({ ok: false, error: "Request body must include 'spec'." }, 400);
+      if (!body || typeof body !== "object" || Array.isArray(body) || !("spec" in body)) {
+        return json({ ok: false, error: "Request body must be a JSON object with 'spec'." }, 400);
       }
 
-      const kind = typeof body.kind === "string" ? body.kind : "auto";
-      const result = lintContract(body.spec, kind);
-      return json({ ok: true, ...result }, 200);
+      try {
+        const kind = typeof body.kind === "string" ? body.kind : "auto";
+        const result = lintContract(body.spec, kind);
+        return json({ ok: true, ...result }, 200);
+      } catch {
+        return json({ ok: false, error: "Validation failed on malformed spec." }, 400);
+      }
     }
 
     return json({ ok: false, error: "Not found" }, 404);
