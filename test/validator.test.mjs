@@ -109,3 +109,36 @@ test("worker POST /validate rejects >100KB payloads with 413 and malformed JSON 
   }));
   assert.equal(resBad.status, 400);
 });
+
+test("security regressions: prototype-chain, array type-confusion, and OpenAPI version/operationId", () => {
+  const protoRes = validateMCPManifest({
+    name: "proto-mcp",
+    tools: [{
+      name: "t1",
+      description: "desc here",
+      inputSchema: { type: "object", properties: {}, required: ["toString", "constructor", "__proto__"] }
+    }]
+  });
+  assert.equal(protoRes.valid, false);
+  assert.equal(protoRes.errors.length, 3);
+
+  const arrRes = validateMCPManifest({
+    name: "arr-mcp",
+    tools: [{
+      name: "t2",
+      description: "desc here",
+      inputSchema: { type: "object", properties: [], required: ["length"] }
+    }]
+  });
+  assert.equal(arrRes.valid, false);
+
+  const oaRes = validateOpenAPI({
+    openapi: "3.1.0-evil",
+    info: { title: "A", version: "1.0" },
+    paths: { "/x": { get: { operationId: 123, responses: ["x"] } } }
+  });
+  assert.equal(oaRes.valid, false);
+  assert.ok(oaRes.errors.some(e => e.path === "$.openapi"));
+  assert.ok(oaRes.errors.some(e => e.path.endsWith(".operationId")));
+  assert.ok(oaRes.errors.some(e => e.path.endsWith(".responses")));
+});
