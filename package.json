@@ -1,0 +1,15 @@
+{
+  "name": "openapi-mcp-validator",
+  "version": "0.1.0",
+  "description": "Zero-dependency OpenAPI 3.x & MCP (Model Context Protocol) contract validator library, CLI, and Cloudflare Worker API.",
+  "type": "module",
+  "main": "./src/validator.mjs",
+  "exports": {
+    ".": "./src/validator.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "keywords": ["openapi", "mcp", "model-context-protocol", "validator", "linter", "api"],
+  "license": "MIT"
+}
