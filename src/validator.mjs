@@ -16,7 +16,7 @@ export function validateOpenAPI(spec) {
     };
   }
 
-  if (typeof spec.openapi !== "string" || !/^3\.(0|1)\.\d+/.test(spec.openapi)) {
+  if (typeof spec.openapi !== "string" || !/^3\.(0|1)\.\d+$/.test(spec.openapi)) {
     errors.push({
       path: "$.openapi",
       message: "Missing or unsupported 'openapi' version (expected 3.0.x or 3.1.x)."
@@ -58,15 +58,18 @@ export function validateOpenAPI(spec) {
           errors.push({ path: opPath, message: "Operation must be an object." });
           continue;
         }
-        if (op.operationId) {
-          if (seenOperationIds.has(op.operationId)) {
+        if ("operationId" in op) {
+          if (typeof op.operationId !== "string" || !op.operationId.trim()) {
+            errors.push({ path: `${opPath}.operationId`, message: "operationId must be a non-empty string." });
+          } else if (seenOperationIds.has(op.operationId)) {
             errors.push({ path: `${opPath}.operationId`, message: `Duplicate operationId '${op.operationId}'.` });
+          } else {
+            seenOperationIds.add(op.operationId);
           }
-          seenOperationIds.add(op.operationId);
         } else {
           warnings.push({ path: opPath, message: "Missing 'operationId' (recommended for SDK/client generation)." });
         }
-        if (!op.responses || typeof op.responses !== "object" || Object.keys(op.responses).length === 0) {
+        if (!op.responses || typeof op.responses !== "object" || Array.isArray(op.responses) || Object.keys(op.responses).length === 0) {
           errors.push({ path: `${opPath}.responses`, message: "Operation must define at least one response." });
         }
       }
@@ -140,12 +143,12 @@ export function validateMCPManifest(manifest) {
         errors.push({ path: `${tPath}.inputSchema.type`, message: "inputSchema.type must be 'object'." });
       }
       const props = tool.inputSchema.properties;
-      if (props && typeof props !== "object") {
-        errors.push({ path: `${tPath}.inputSchema.properties`, message: "inputSchema.properties must be an object." });
+      if (props !== undefined && (!props || typeof props !== "object" || Array.isArray(props))) {
+        errors.push({ path: `${tPath}.inputSchema.properties`, message: "inputSchema.properties must be a plain object." });
       }
       if (Array.isArray(tool.inputSchema.required)) {
         for (const reqKey of tool.inputSchema.required) {
-          if (!props || !(reqKey in props)) {
+          if (!props || typeof props !== "object" || Array.isArray(props) || !Object.hasOwn(props, reqKey)) {
             errors.push({
               path: `${tPath}.inputSchema.required`,
               message: `Required field '${reqKey}' is not defined in inputSchema.properties.`
